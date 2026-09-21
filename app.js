@@ -8665,12 +8665,13 @@ document.addEventListener('visibilitychange', function() {
         html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;">Zone</th>';
         html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;">Flu</th>';
         html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;" title="Ben Johnson pulled new thermostat wire (\u002425)">Wire</th>'; // v219.86
+        html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;min-width:75px;">Drop attic stairs</th>';
         html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;">Base $</th>';
         html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;color:#10B981;">Total</th>';
         html += '<th style="padding:6px;border:1px solid #1e3a5f;"></th>';
         html += '</tr></thead><tbody>';
         if (instJobs.length === 0) {
-          html += '<tr><td colspan="12" style="padding:10px;color:#475569;font-style:italic;text-align:center;border:1px solid #1e3a5f;">No installs logged for '+firstName+' this week. Add rows below or click "+ Add for '+firstName+'".</td></tr>'; // v219.86: 12 cols (added Wire)
+          html += '<tr><td colspan="13" style="padding:10px;color:#475569;font-style:italic;text-align:center;border:1px solid #1e3a5f;">No installs logged for '+firstName+' this week. Add rows below or click "+ Add for '+firstName+'".</td></tr>'; // v219.92: added informational stairs column
         } else {
           instJobs.forEach(function(j){
             var c = ipComputeJobTotal(j, data.rates);
@@ -8726,7 +8727,7 @@ document.addEventListener('visibilitychange', function() {
             if (leadBadge || soldBadge) custCell += '<div style="margin-top:2px;line-height:1.4;">' + leadBadge + soldBadge + '</div>';
             html += '<td style="padding:6px;">'+custCell+'</td>';
             html += '<td style="padding:6px;">'+(j.installer||'—')+'</td>';
-            html += '<td style="padding:6px;">'+(j.jobType||'—')+'</td>';
+            html += '<td style="padding:6px;">'+(j.jobType||'—')+(j.dropAtticStairs?'<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">&#10003; Drop attic stairs</div>':'')+'</td>';
             html += '<td style="padding:6px;text-align:right;font-variant-numeric:tabular-nums;">'+(j.plenums||0)+'</td>';
             html += '<td style="padding:6px;text-align:right;font-variant-numeric:tabular-nums;">'+(j.ductRuns||0)+'</td>';
             html += '<td style="padding:6px;text-align:right;font-variant-numeric:tabular-nums;">'+(j.zoneMotors||0)+'</td>';
@@ -8823,6 +8824,7 @@ document.addEventListener('visibilitychange', function() {
       html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;">Zone</th>';
       html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;">Flu</th>';
       html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;" title="Ben Johnson pulled new thermostat wire (\u002425)">Wire</th>'; // v219.86
+      html += '<th style="text-align:center;padding:6px;border:1px solid #1e3a5f;min-width:75px;">Drop attic stairs</th>';
       html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;">Base $</th>';
       html += '<th style="text-align:right;padding:6px;border:1px solid #1e3a5f;color:#10B981;">Total</th>';
       html += '<th style="padding:6px;border:1px solid #1e3a5f;"></th>';
@@ -9097,6 +9099,7 @@ document.addEventListener('visibilitychange', function() {
       var zm = job ? (job.zoneMotors||0) : '';
       var fp = job && job.fluPipe;
       var tw = job && job.tstatWire; // v219.86
+      var stairs = job && job.dropAtticStairs; // v219.92: tracking only, no pay amount
       var bp = job ? (job.basePay||'') : '';
       var tot = computed ? ('$' + computed.total.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})) : '\u2014';
       var input = function(field, val, type, extra) {
@@ -9118,6 +9121,7 @@ document.addEventListener('visibilitychange', function() {
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;"><input data-ip-rid="'+rid+'" data-ip-field="fluPipe" type="checkbox" '+(fp?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\')"></td>';
       // v219.86: Tstat Wire column (Ben Johnson earns $25 per checked box; other installers show but pay $0)
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;" title="Ben Johnson pulled a new tstat wire (\u002425)"><input data-ip-rid="'+rid+'" data-ip-field="tstatWire" type="checkbox" '+(tw?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\')"></td>';
+      html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;"><input aria-label="Drop attic stairs" data-ip-rid="'+rid+'" data-ip-field="dropAtticStairs" type="checkbox" '+(stairs?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\',this.closest(\'tr\'))"></td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:right;">'+input('basePay',bp,'number','text-align:right;')+'</td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:right;color:#10B981;font-weight:600;">'+tot+'</td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;">';
@@ -9126,12 +9130,12 @@ document.addEventListener('visibilitychange', function() {
       html += '</tr>';
       return html;
     }
-    function ipBulkReadRow(rid) {
+    function ipBulkReadRow(rid, sourceRow) {
       // v218.8: there can be multiple rows in different sections sharing the same
       // rid prefix when the same job appears in both per-installer + bulk grids.
-      // We only read the first match — that's fine because all rows for an existing
-      // job share state via the underlying data store and re-render together.
-      var row = document.querySelector('tr[data-ip-rid="'+rid+'"]');
+      // New controls pass their source row so a hidden duplicate cannot override
+      // the edited value. Legacy callers retain the first-match fallback.
+      var row = sourceRow || document.querySelector('tr[data-ip-rid="'+rid+'"]');
       if (!row) return null;
       var get = function(field) {
         var el = row.querySelector('[data-ip-field="'+field+'"]');
@@ -9149,11 +9153,12 @@ document.addEventListener('visibilitychange', function() {
         plenums: parseInt(get('plenums'))||0, ductRuns: parseInt(get('ductRuns'))||0,
         zoneMotors: parseInt(get('zoneMotors'))||0, fluPipe: !!get('fluPipe'),
         tstatWire: !!get('tstatWire'), // v219.86: Ben Johnson tstat wire pull
-        basePay: parseFloat(get('basePay'))||0, notes: ''
+        dropAtticStairs: !!get('dropAtticStairs'),
+        basePay: parseFloat(get('basePay'))||0
       };
     }
-    function ipBulkSaveRow(rid) {
-      var rowData = ipBulkReadRow(rid);
+    function ipBulkSaveRow(rid, sourceRow) {
+      var rowData = ipBulkReadRow(rid, sourceRow);
       if (!rowData) return;
       // Skip empty rows
       if (!rowData.date && !rowData.customer && !rowData.installer) return;
@@ -9231,6 +9236,7 @@ document.addEventListener('visibilitychange', function() {
       var zm = job ? (job.zoneMotors||0) : '';
       var fp = job && job.fluPipe;
       var tw = job && job.tstatWire; // v219.86
+      var stairs = job && job.dropAtticStairs;
       var bp = job ? (job.basePay||'') : '';
       var tot = computed ? ('$' + computed.total.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})) : '\u2014';
       var lockedAttr = ' data-ip-locked-installer="'+lockedInstaller.replace(/"/g,'&quot;')+'"';
@@ -9252,6 +9258,7 @@ document.addEventListener('visibilitychange', function() {
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;"><input data-ip-rid="'+rid+'" data-ip-field="fluPipe" type="checkbox" '+(fp?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\')"></td>';
       // v219.86: Tstat Wire column (Ben Johnson earns $25 per checked box; other installers show but pay $0)
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;" title="Ben Johnson pulled a new tstat wire (\u002425)"><input data-ip-rid="'+rid+'" data-ip-field="tstatWire" type="checkbox" '+(tw?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\')"></td>';
+      html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;"><input aria-label="Drop attic stairs" data-ip-rid="'+rid+'" data-ip-field="dropAtticStairs" type="checkbox" '+(stairs?'checked':'')+' onchange="ipBulkSaveRow(\''+rid+'\',this.closest(\'tr\'))"></td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:right;">'+input('basePay',bp,'number','text-align:right;')+'</td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:right;color:#10B981;font-weight:600;">'+tot+'</td>';
       html += '<td style="padding:2px;border:1px solid #1e3a5f;text-align:center;">';
@@ -9532,6 +9539,7 @@ document.addEventListener('visibilitychange', function() {
             '<label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:8px;background:#16243d;border:1px solid #1e3a5f;border-radius:6px;padding:10px;cursor:pointer;"><input id="ip_fluPipe" type="checkbox"'+((existing&&existing.fluPipe)?' checked':'')+'> Flu Pipe Mods</label>' +
             '<label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:8px;background:#16243d;border:1px solid #1e3a5f;border-radius:6px;padding:10px;cursor:pointer;" title="Check if Ben Johnson (electrician) pulled a new thermostat wire on this job — pays $25."><input id="ip_tstatWire" type="checkbox"'+((existing&&existing.tstatWire)?' checked':'')+'> Ben ran new tstat wire <span style="color:#64748b;font-size:11px;">($25 to Ben)</span></label>' +
           '</div>' +
+          '<label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:8px;background:#16243d;border:1px solid #1e3a5f;border-radius:6px;padding:10px;margin-top:8px;cursor:pointer;"><input id="ip_dropAtticStairs" type="checkbox"'+((existing&&existing.dropAtticStairs)?' checked':'')+'> Drop attic stairs</label>' +
           '<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:10px;">' +
             '<label style="font-size:11px;color:#94a3b8;">Base Pay ($)<input id="ip_basePay" type="number" min="0" step="0.01" value="'+((existing&&existing.basePay)||0)+'" style="width:100%;margin-top:4px;padding:8px;background:#16243d;color:#f1f5f9;border:1px solid #1e3a5f;border-radius:6px;font-size:13px;"></label>' +
             '<label style="font-size:11px;color:#94a3b8;">Notes<input id="ip_notes" type="text" placeholder="Optional notes" value="'+((existing&&existing.notes)||'').replace(/"/g,'&quot;')+'" style="width:100%;margin-top:4px;padding:8px;background:#16243d;color:#f1f5f9;border:1px solid #1e3a5f;border-radius:6px;font-size:13px;"></label>' +
@@ -9666,6 +9674,7 @@ document.addEventListener('visibilitychange', function() {
       var zoneMotors = Number((document.getElementById('ip_zoneMotors')||{}).value) || 0;
       var fluPipe = !!((document.getElementById('ip_fluPipe')||{}).checked);
       var tstatWire = !!((document.getElementById('ip_tstatWire')||{}).checked); // v219.86: Ben Johnson pull
+      var dropAtticStairs = !!((document.getElementById('ip_dropAtticStairs')||{}).checked);
       var basePay = Number((document.getElementById('ip_basePay')||{}).value) || 0;
       var notes = ((document.getElementById('ip_notes')||{}).value||'').trim();
       // v218.83: capture Lead By / Sold By for TGL credit + leaderboard lane.
@@ -9691,6 +9700,7 @@ document.addEventListener('visibilitychange', function() {
           zoneMotors: zoneMotors,
           fluPipe: fluPipe,
           tstatWire: tstatWire, // v219.86
+          dropAtticStairs: dropAtticStairs, // v219.92: informational, excluded from rate calculations
           basePay: basePay,
           notes: notes,
           leadGeneratedBy: leadBy, // v218.83
@@ -9946,6 +9956,7 @@ document.addEventListener('visibilitychange', function() {
                 wireCell = '\u2713';
               }
               jobTypeCell = escapeHtml(j.jobType||'');
+              if (j.dropAtticStairs) jobTypeCell += '<br/><span style="font-size:9pt;">&#10003; Drop attic stairs</span>';
               baseCell = '$'+(c.basePay).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
               rowTotal = c.total;
             }
